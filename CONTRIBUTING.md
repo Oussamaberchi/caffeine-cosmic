@@ -11,7 +11,7 @@ Contributions are welcome! This project is maintained by Oussama Berchi and mmst
    ```bash
    just test
    just fmt
-   just lint
+   just check
    ```
 5. Commit your changes (`git commit -am 'Add new feature'`)
 6. Push to your fork (`git push origin feature/my-feature`)
@@ -34,5 +34,5 @@ just test
 
 Build the project with:
 ```bash
-just build
+just
 ```

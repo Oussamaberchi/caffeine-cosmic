@@ -1,0 +1,15 @@
+[Desktop Entry]
+Name=Caffeine
+GenericName=Screen Sleep Preventer
+Comment=Prevent screen sleep, display timeout, and system suspend
+Type=Application
+Icon=com.github.cosmic-caffeine
+Exec=cosmic-caffeine
+Terminal=false
+StartupNotify=true
+Categories=COSMIC;
+Keywords=COSMIC;caffeine;sleep;power;inhibit;awake;screen;display;timeout;suspend;applet;panel;
+NoDisplay=true
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto
+X-GNOME-UsesNotifications=true

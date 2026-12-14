@@ -1,5 +1,5 @@
-use cosmic::iced::futures::{stream, StreamExt};
-use cosmic::iced::{widget::stack, window::Id, Color, Length, Rectangle, Subscription};
+use cosmic::iced::futures::{StreamExt, stream};
+use cosmic::iced::{Color, Length, Rectangle, Subscription, widget::stack, window::Id};
 use cosmic::prelude::*;
 use cosmic::surface::action::{app_popup, destroy_popup};
 use cosmic::theme;
@@ -20,21 +20,15 @@ use crate::state::{CaffeineState, TimerSelection};
 
 const ACTIVE_COLOR: Color = Color::from_rgb(0.698, 0.133, 0.133);
 
-const SYSTEM_ICON_PATH: &str =
-    "/usr/share/icons/hicolor/scalable/apps/oussama-berchi-caffeine-cosmic.svg";
+/// Icon shipped in the source tree, used when the applet is not installed (`just run`).
+const DEV_ICON_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/resources/icon.svg");
 
-const DEV_ICON_PATH: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/assets/oussama-berchi-caffeine-cosmic.svg"
-);
-
+/// The installed icon is named after the app ID (see `justfile`), so look it up in the
+/// icon theme first; this finds it under both `/usr` and `~/.local` prefixes.
 fn get_icon_path() -> PathBuf {
-    let system_path = PathBuf::from(SYSTEM_ICON_PATH);
-    if system_path.exists() {
-        system_path
-    } else {
-        PathBuf::from(DEV_ICON_PATH)
-    }
+    widget::icon::from_name(<AppModel as cosmic::Application>::APP_ID)
+        .path()
+        .unwrap_or_else(|| PathBuf::from(DEV_ICON_PATH))
 }
 
 static ICON_HANDLE: LazyLock<widget::icon::Handle> =
@@ -64,12 +58,11 @@ pub enum Message {
     TimerTick,
     PopupClosed(Id),
     TogglePopup(Rectangle),
-    Surface(cosmic::surface::Action),
+    Surface(cosmic::surface::Action<Message>),
     Hover(bool),
     DBusReady(Option<CaffeineManagerProxy<'static>>),
     StateChanged(CaffeineState),
     SetInhibitMode(InhibitMode),
-    ClosePopup,
 }
 
 impl cosmic::Application for AppModel {
@@ -94,10 +87,9 @@ impl cosmic::Application for AppModel {
         info!("Caffeine applet initialized");
 
         let config = CaffeineConfig::load();
-        let active_style =
-            cosmic::theme::Svg::Custom(Rc::new(|_theme| cosmic::iced_widget::svg::Style {
-                color: Some(ACTIVE_COLOR),
-            }));
+        let active_style = cosmic::theme::Svg::Custom(Rc::new(|_theme| widget::svg::Style {
+            color: Some(ACTIVE_COLOR),
+        }));
 
         info!(
             "Loaded config: timer={:?}, manual_mins={}, auto_start={}",
@@ -359,7 +351,8 @@ impl cosmic::Application for AppModel {
 
             Message::TogglePopup(anchor_rect) => {
                 if let Some(main_id) = self.core.main_window_id() {
-                    let action = app_popup(
+                    let action = app_popup::<AppModel>(
+                        |_| Default::default(),
                         move |state: &mut AppModel| {
                             let new_id = Id::unique();
                             state.popup = Some(new_id);
@@ -382,14 +375,12 @@ impl cosmic::Application for AppModel {
                             build_popup_content(state).map(cosmic::Action::App)
                         })),
                     );
-                    return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(
-                        action,
-                    )));
+                    return Task::done(cosmic::Action::Surface(action));
                 }
             }
 
             Message::Surface(action) => {
-                return Task::done(cosmic::Action::Cosmic(cosmic::app::Action::Surface(action)));
+                return Task::done(cosmic::Action::Surface(action));
             }
 
             Message::Hover(is_hovered) => {
@@ -400,33 +391,25 @@ impl cosmic::Application for AppModel {
                 self.inhibit_mode = mode;
                 self.save_config();
             }
-
-            Message::ClosePopup => {
-                if let Some(id) = self.popup {
-                    return Task::done(cosmic::Action::App(Message::Surface(destroy_popup(id))));
-                }
-            }
         }
         Task::none()
     }
 
     fn subscription(&self) -> Subscription<Self::Message> {
         let timer = if self.caffeine_state.is_active() {
-            Subscription::run_with_id(
-                "caffeine-timer",
+            Subscription::run_with("caffeine-timer", |_| {
                 stream::unfold((), |()| async {
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     Some((Message::TimerTick, ()))
-                }),
-            )
+                })
+            })
         } else {
             Subscription::none()
         };
 
         let dbus_signals = if let Some(proxy) = &self.proxy {
-            let proxy = proxy.clone();
-            Subscription::run_with_id(
-                "dbus-signals",
+            Subscription::run_with(SignalSubscription(proxy.clone()), |sub| {
+                let proxy = sub.0.clone();
                 stream::once(async move {
                     info!("Subscribing to state signals...");
                     match proxy.inner().receive_signal("StateChanged").await {
@@ -452,8 +435,8 @@ impl cosmic::Application for AppModel {
                             None
                         }
                     }
-                }),
-            )
+                })
+            })
         } else {
             Subscription::none()
         };
@@ -461,8 +444,18 @@ impl cosmic::Application for AppModel {
         Subscription::batch(vec![timer, dbus_signals])
     }
 
-    fn style(&self) -> Option<cosmic::iced_runtime::Appearance> {
+    fn style(&self) -> Option<cosmic::iced::theme::Style> {
         Some(cosmic::applet::style())
+    }
+}
+
+/// Subscription identity for D-Bus state signals. `Subscription::run_with` requires
+/// hashable data and a non-capturing builder, so the proxy travels inside this key.
+struct SignalSubscription(CaffeineManagerProxy<'static>);
+
+impl std::hash::Hash for SignalSubscription {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        "dbus-signals".hash(state);
     }
 }
 
@@ -540,9 +533,8 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
             if let Some(remaining) = state.caffeine_state.remaining_secs() {
                 let progress = remaining as f32 / total as f32;
                 Some(
-                    widget::progress_bar(0.0..=1.0, progress)
-                        .height(Length::Fixed(4.0))
-                        .class(cosmic::theme::ProgressBar::Primary),
+                    widget::progress_bar::determinate_linear(progress.clamp(0.0, 1.0))
+                        .girth(Length::Fixed(4.0)),
                 )
             } else {
                 None
@@ -554,7 +546,7 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         None
     };
 
-    let options = widget::column()
+    let options = widget::Column::new()
         .push(
             widget::radio(
                 widget::text::body(fl!("timer-infinity")),
@@ -644,14 +636,14 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         .on_input(Message::ManualHoursChanged)
         .width(Length::Fixed(60.0));
 
-    let manual_row = widget::row()
+    let manual_row = widget::Row::new()
         .push(manual_radio)
         .push(manual_hours)
         .push(manual_input)
         .spacing(spacing.space_xs)
         .align_y(cosmic::iced::Alignment::Center);
 
-    let inhibit_options = widget::row()
+    let inhibit_options = widget::Row::new()
         .push(widget::text::body(fl!("inhibit-mode")))
         .push(
             widget::button::text(fl!("inhibit-idle"))
@@ -682,10 +674,6 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         )
         .spacing(spacing.space_xs);
 
-    let close_button = widget::button::destructive(fl!("stop-caffeine"))
-        .on_press(Message::ClosePopup)
-        .width(Length::Fill);
-
     let action_button = if is_active {
         widget::button::destructive(fl!("stop-caffeine"))
             .on_press(Message::ToggleCaffeine)
@@ -696,7 +684,7 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
             .width(Length::Fill)
     };
 
-    let content = widget::column()
+    let content = widget::Column::new()
         .push(header)
         .push(status_indicator)
         .push(widget::divider::horizontal::light())

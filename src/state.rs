@@ -31,7 +31,11 @@ impl TimerSelection {
         }
     }
 
-    pub fn duration_secs(&self, manual_mins: Option<u64>, manual_hours: Option<u64>) -> Option<u64> {
+    pub fn duration_secs(
+        &self,
+        manual_mins: Option<u64>,
+        manual_hours: Option<u64>,
+    ) -> Option<u64> {
         let total_mins = manual_mins.unwrap_or(0) + (manual_hours.unwrap_or(0) * 60);
         match self {
             TimerSelection::Infinity => None,
@@ -90,11 +94,7 @@ impl CaffeineState {
             .duration_since(UNIX_EPOCH)
             .unwrap_or(std::time::Duration::from_secs(0))
             .as_secs();
-        if ts > now {
-            Some(ts - now)
-        } else {
-            Some(0)
-        }
+        if ts > now { Some(ts - now) } else { Some(0) }
     }
 }
 
@@ -113,12 +113,30 @@ mod tests {
     #[test]
     fn timer_selection_duration_secs() {
         assert_eq!(TimerSelection::Infinity.duration_secs(None, None), None);
-        assert_eq!(TimerSelection::FiveMins.duration_secs(None, None), Some(300));
-        assert_eq!(TimerSelection::OneHour.duration_secs(None, None), Some(3600));
-        assert_eq!(TimerSelection::TwoHours.duration_secs(None, None), Some(7200));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(30), None), Some(1800));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(60), None), Some(3600));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(30), Some(1)), Some(5400));
+        assert_eq!(
+            TimerSelection::FiveMins.duration_secs(None, None),
+            Some(300)
+        );
+        assert_eq!(
+            TimerSelection::OneHour.duration_secs(None, None),
+            Some(3600)
+        );
+        assert_eq!(
+            TimerSelection::TwoHours.duration_secs(None, None),
+            Some(7200)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(30), None),
+            Some(1800)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(60), None),
+            Some(3600)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(30), Some(1)),
+            Some(5400)
+        );
     }
 
     #[test]

@@ -1,5 +1,10 @@
 # Cosmic Caffeine - English translations
 
+# Desktop entry / metainfo (used by build.rs via xdgen)
+app-title = Caffeine
+app-comment = Prevent screen sleep, display timeout, and system suspend
+app-keywords = COSMIC;caffeine;sleep;power;inhibit;awake;screen;display;timeout;suspend;applet;panel;
+
 # Popup header
 caffeine-mode = Caffeine Mode
 

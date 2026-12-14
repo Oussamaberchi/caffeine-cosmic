@@ -1,11 +1,10 @@
 [package]
 name = "cosmic-caffeine"
 version = "1.2.0"
-edition = "2021"
+edition = "2024"
 license = "MIT"
 description = "Caffeine for COSMIC - Prevent screen sleep, display timeout, and suspend. Native Rust applet for Pop!_OS COSMIC desktop with timer options and multiple inhibit modes."
 repository = "https://github.com/Oussamaberchi/caffeine-cosmic"
-homepage = "https://github.com/Oussamaberchi/caffeine-cosmic"
 authors = ["Oussama Berchi", "mmstick"]
 keywords = ["caffeine", "cosmic", "popos", "sleep", "inhibit", "applet", "power-management", "screen", "display", "awake"]
 
@@ -14,18 +13,21 @@ maintainer = "Oussama Berchi"
 copyright = "2026, Oussama Berchi"
 assets = [
     ["target/release/cosmic-caffeine", "usr/bin/", "755"],
-    ["assets/com.github.cosmic-caffeine.desktop", "usr/share/applications/", "644"],
-    ["assets/oussama-berchi-caffeine-cosmic.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["target/xdgen/app.desktop", "usr/share/applications/com.github.cosmic-caffeine.desktop", "644"],
+    ["target/xdgen/app.metainfo.xml", "usr/share/metainfo/com.github.cosmic-caffeine.metainfo.xml", "644"],
+    ["resources/icon.svg", "usr/share/icons/hicolor/scalable/apps/com.github.cosmic-caffeine.svg", "644"],
 ]
+
+[build-dependencies]
+xdgen = "0.1"
 
 [dependencies]
 ashpd = { version = "0.12", default-features = false, features = ["tokio"] }
 dirs = "5"
-i18n-embed = { version = "0.15", features = ["fluent-system", "desktop-requester"] }
-i18n-embed-fl = "0.9"
+i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10"
 notify-rust = "4.11"
-once_cell = "1.19"
-rust-embed = "8.4"
+rust-embed = "8.11"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
 tokio = { version = "1.48", features = ["rt", "macros", "time", "sync"] }
@@ -35,14 +37,17 @@ zbus = { version = "5.13", features = ["tokio"] }
 
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic.git"
+# Panel applet only: no default (desktop application) features such as X11 windowing.
+# `applet` brings in the Wayland/winit/tokio/multi-window stack the panel needs.
+default-features = false
 features = [
+    # Panel applet support
     "applet",
     "applet-token",
+    # Screen reader support
+    "a11y",
+    # Uses cosmic-settings-daemon to watch for config file changes
     "dbus-config",
-    "multi-window",
-    "tokio",
-    "wayland",
-    "winit",
 ]
 
 [profile.release]

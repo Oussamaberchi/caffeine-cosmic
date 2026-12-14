@@ -1,7 +1,7 @@
 # Caffeine for COSMIC | Screen Sleep Preventer Applet
 
 <p align="center">
-  <img src="assets/screenshots/banner.png" width="100%">
+  <img src="resources/screenshots/banner.png" width="100%">
 </p>
 
 **[Caffeine](https://github.com/Oussamaberchi/caffeine-cosmic)** is a native Rust applet for the **COSMIC Desktop Environment** (found in **Pop!_OS**) that prevents your computer from going to sleep, turning off the display, or suspending. Perfect for presentations, watching videos, long downloads, or any time you need your screen to stay awake.
@@ -11,7 +11,8 @@
 ```bash
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
-just install
+just
+sudo just install
 ```
 
 ## Quick Start
@@ -91,8 +92,9 @@ This installs Caffeine for all users on your system.
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
 
-# Build and install (will ask for sudo password)
-just install
+# Build, then install to /usr
+just
+sudo just install
 ```
 
 ### Option 2: User-Only Installation
@@ -104,8 +106,9 @@ This installs Caffeine just for your user account.
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
 
-# Build and install to ~/.local
-just install-local
+# Build, then install to ~/.local
+just
+just prefix=~/.local install
 ```
 
 **Note**: Make sure `~/.local/bin` is in your PATH. Add this to your `~/.bashrc` if needed:
@@ -119,6 +122,7 @@ export PATH="$HOME/.local/bin:$PATH"
 # Clone and build the package
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
+cargo install cargo-deb   # once
 just package
 
 # Install the generated .deb file
@@ -140,13 +144,13 @@ sudo dpkg -i target/debian/cosmic-caffeine_*.deb
 ### System-Wide Uninstall
 ```bash
 cd caffeine-cosmic
-just uninstall
+sudo just uninstall
 ```
 
 ### User-Only Uninstall
 ```bash
 cd caffeine-cosmic
-just uninstall-local
+just prefix=~/.local uninstall
 ```
 
 ### If Installed via .deb
@@ -187,18 +191,18 @@ Run `just --list` to see all available commands:
 
 | Command | Description |
 |---------|-------------|
-| `just build` | Build the project in release mode |
-| `just install` | Install system-wide (requires sudo) |
-| `just install-local` | Install for current user only |
-| `just uninstall` | Remove system-wide installation |
-| `just uninstall-local` | Remove user installation |
-| `just package` | Create a .deb package |
-| `just run` | Run the applet for testing |
-| `just run-debug` | Run with debug logging |
-| `just clean` | Remove build artifacts |
+| `just` | Build in release mode (same as `just build-release`) |
+| `just build-debug` | Build in debug mode |
+| `sudo just install` | Install system-wide to `/usr` |
+| `just prefix=~/.local install` | Install for the current user only |
+| `sudo just uninstall` | Remove system-wide installation (use the same `prefix` as for install) |
+| `just package` | Create a .deb package (needs `cargo-deb`) |
+| `just run` | Run the applet for testing, with info logging |
+| `just check` | Run clippy (warnings are errors) |
 | `just test` | Run tests |
 | `just fmt` | Format code |
-| `just lint` | Run clippy linter |
+| `just vendor` | Vendor dependencies into `vendor.tar` for offline builds |
+| `just clean` | Remove build artifacts |
 
 ## Troubleshooting
 
@@ -223,7 +227,7 @@ Run `just --list` to see all available commands:
 
 Run with debug logging to see detailed information:
 ```bash
-just run-debug
+RUST_LOG=debug just run
 ```
 
 ## How It Works

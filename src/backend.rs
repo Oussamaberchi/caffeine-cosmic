@@ -2,9 +2,9 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing::{debug, error, info, warn};
 
-use ashpd::desktop::inhibit::{InhibitFlags, InhibitProxy};
 use ashpd::desktop::Request;
-use ashpd::enumflags2::{make_bitflags, BitFlags};
+use ashpd::desktop::inhibit::{InhibitFlags, InhibitProxy};
+use ashpd::enumflags2::{BitFlags, make_bitflags};
 
 use crate::config::InhibitMode;
 
@@ -37,8 +37,7 @@ impl CaffeineBackend {
     pub async fn inhibit(&self, reason: &str, mode: InhibitMode) -> Result<(), String> {
         info!(
             "Attempting to inhibit via XDG portal, reason: {}, mode: {:?}",
-            reason,
-            mode
+            reason, mode
         );
 
         {
@@ -58,15 +57,12 @@ impl CaffeineBackend {
         debug!("InhibitProxy created successfully");
 
         let flags = Self::get_inhibit_flags(mode);
-        let request = proxy
-            .inhibit(None, flags, reason)
-            .await
-            .map_err(|e| {
-                let msg = format!("Failed to call inhibit: {}", e);
-                error!("{}", msg);
-                debug!("D-Bus error details: {:?}", e);
-                msg
-            })?;
+        let request = proxy.inhibit(None, flags, reason).await.map_err(|e| {
+            let msg = format!("Failed to call inhibit: {}", e);
+            error!("{}", msg);
+            debug!("D-Bus error details: {:?}", e);
+            msg
+        })?;
 
         debug!("Inhibit request successful, handle obtained");
         info!("Screen inhibition activated successfully");

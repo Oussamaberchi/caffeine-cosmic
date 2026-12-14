@@ -11,16 +11,6 @@ pub enum InhibitMode {
     Both,
 }
 
-impl InhibitMode {
-    pub fn label(&self) -> &'static str {
-        match self {
-            InhibitMode::Idle => "Idle only",
-            InhibitMode::Suspend => "Suspend only",
-            InhibitMode::Both => "Idle + Suspend",
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CaffeineConfig {
     pub last_timer: TimerSelection,
@@ -53,14 +43,12 @@ impl CaffeineConfig {
     }
 
     pub fn load() -> Self {
-        if let Some(path) = Self::config_path() {
-            if path.exists() {
-                if let Ok(contents) = std::fs::read_to_string(&path) {
-                    if let Ok(config) = toml::from_str(&contents) {
-                        return config;
-                    }
-                }
-            }
+        if let Some(path) = Self::config_path()
+            && path.exists()
+            && let Ok(contents) = std::fs::read_to_string(&path)
+            && let Ok(config) = toml::from_str(&contents)
+        {
+            return config;
         }
         Self::default()
     }

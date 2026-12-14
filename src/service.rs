@@ -1,7 +1,7 @@
 use crate::backend::CaffeineBackend;
-use crate::config::{CaffeineConfig, InhibitMode};
-use crate::notify;
+use crate::config::CaffeineConfig;
 use crate::fl;
+use crate::notify;
 use crate::state::{CaffeineState, TimerSelection};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -78,7 +78,8 @@ impl CaffeineService {
             } else {
                 0
             };
-            let duration = selection.duration_secs(Some(manual_mins as u64), Some(manual_hours as u64));
+            let duration =
+                selection.duration_secs(Some(manual_mins as u64), Some(manual_hours as u64));
 
             let expiry_ts = duration.map(|d| {
                 SystemTime::now()
@@ -100,7 +101,11 @@ impl CaffeineService {
             if let Some(secs) = duration {
                 let mins = (secs / 60) as u32;
                 if mins > 0 {
-                    notify::notify_enabled_with_time(&format!("{} {}", mins, fl!("notification-minutes-left")));
+                    notify::notify_enabled_with_time(&format!(
+                        "{} {}",
+                        mins,
+                        fl!("notification-minutes-left")
+                    ));
                 }
             } else {
                 notify::notify_enabled();
