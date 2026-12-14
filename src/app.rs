@@ -4,7 +4,6 @@ use cosmic::prelude::*;
 use cosmic::surface::action::{app_popup, destroy_popup};
 use cosmic::theme;
 use cosmic::widget;
-use cosmic::widget::MouseArea;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -37,7 +36,6 @@ pub struct AppModel {
     popup: Option<Id>,
     proxy: Option<CaffeineManagerProxy<'static>>,
     active_icon_style: cosmic::theme::Svg,
-    is_hovered: bool,
     inhibit_mode: InhibitMode,
     warning_issued: bool,
 }
@@ -53,7 +51,8 @@ pub enum Message {
     PopupClosed(Id),
     TogglePopup(Rectangle),
     Surface(cosmic::surface::Action<Message>),
-    Hover(bool),
+    /// Result of a background task that needs no handling.
+    Noop,
     DBusReady(Option<CaffeineManagerProxy<'static>>),
     StateChanged(CaffeineState),
     SetInhibitMode(InhibitMode),
@@ -99,7 +98,6 @@ impl cosmic::Application for AppModel {
             popup: None,
             proxy: None,
             active_icon_style: active_style,
-            is_hovered: false,
             inhibit_mode: config.inhibit_mode,
             warning_issued: false,
         };
@@ -166,33 +164,33 @@ impl cosmic::Application for AppModel {
             ICON_INACTIVE.clone()
         };
 
-        let suggested_size = self.core.applet.suggested_size(true);
-        let (major_padding, minor_padding) = self.core.applet.suggested_padding(true);
-        let (horizontal_padding, vertical_padding) = if self.core.applet.is_horizontal() {
-            (major_padding, minor_padding)
-        } else {
-            (minor_padding, major_padding)
-        };
+        let applet = &self.core.applet;
+        let suggested_size = applet.suggested_size(true);
+        let (major_padding, minor_padding) = applet.suggested_padding(true);
+        let horizontal = applet.is_horizontal();
 
-        let scale = if self.is_hovered { 1.05 } else { 1.0 };
-        let icon_width = suggested_size.0 as f32 * scale;
-        let icon_height = suggested_size.1 as f32 * scale;
-
-        let mut icon_widget = widget::icon::icon(icon_handle)
-            .width(Length::Fixed(icon_width))
-            .height(Length::Fixed(icon_height));
-
-        if is_active {
-            icon_widget = icon_widget.class(self.active_icon_style.clone());
-        }
+        // Same sizing as libcosmic's `icon_button`: the icon is exactly the panel's suggested
+        // size, so the panel's surface for the applet fits it and nothing gets clipped.
+        let icon_widget = widget::icon::icon(icon_handle)
+            .width(Length::Fixed(suggested_size.0 as f32))
+            .height(Length::Fixed(suggested_size.1 as f32))
+            .class(if is_active {
+                self.active_icon_style.clone()
+            } else {
+                // Regular panel icon colour, as libcosmic uses for symbolic applet icons.
+                cosmic::theme::Svg::Custom(Rc::new(|theme| widget::svg::Style {
+                    color: Some(theme.cosmic().background(theme.transparent).on.into()),
+                }))
+            });
 
         let have_popup = self.popup;
         let current_state = is_active;
-        let horizontal = self.core.applet.is_horizontal();
 
         // Off: just the icon. On: the icon plus the remaining time next to it (below it on a
         // vertical panel), since clicking while active turns caffeine off without a popup.
-        let content: Element<'_, Message> = match self.panel_countdown() {
+        let countdown = self.panel_countdown();
+        let has_label = countdown.is_some();
+        let content: Element<'_, Message> = match countdown {
             Some(countdown) => {
                 let label = widget::text::caption(countdown);
                 if horizontal {
@@ -214,14 +212,20 @@ impl cosmic::Application for AppModel {
             None => icon_widget.into(),
         };
 
-        let button = widget::button::custom(
-            widget::container(content)
-                .center_x(Length::Shrink)
-                .center_y(Length::Shrink),
-        )
-        .padding([vertical_padding, horizontal_padding])
-        .class(cosmic::theme::Button::AppletIcon)
-        .on_press_with_rectangle(move |offset, bounds| {
+        // Standard applet button (fixed size, content centred). With a countdown label it grows
+        // along the panel instead, keeping the panel's padding.
+        let mut button = applet.button_from_element(content, true);
+        if has_label {
+            button = if horizontal {
+                button.width(Length::Shrink).padding([0, major_padding])
+            } else {
+                button
+                    .height(Length::Shrink)
+                    .padding([major_padding, minor_padding])
+            };
+        }
+
+        let button = button.on_press_with_rectangle(move |offset, bounds| {
             if let Some(id) = have_popup {
                 Message::Surface(destroy_popup(id))
             } else if current_state {
@@ -236,10 +240,8 @@ impl cosmic::Application for AppModel {
             }
         });
 
-        MouseArea::new(button)
-            .on_enter(Message::Hover(true))
-            .on_exit(Message::Hover(false))
-            .into()
+        // Let the panel resize the applet surface to fit, so the countdown label is not clipped.
+        applet.autosize_window(button).into()
     }
 
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
@@ -255,7 +257,7 @@ impl cosmic::Application for AppModel {
                                 Ok(state) => Message::StateChanged(state),
                                 Err(e) => {
                                     error!("Failed to get initial state: {}", e);
-                                    Message::Hover(false)
+                                    Message::Noop
                                 }
                             }
                         },
@@ -306,7 +308,7 @@ impl cosmic::Application for AppModel {
                             if let Err(e) = proxy.set_state(active, idx, mins).await {
                                 error!("Failed to set state via D-Bus: {}", e);
                             }
-                            Message::Hover(false)
+                            Message::Noop
                         },
                         cosmic::Action::App,
                     );
@@ -388,9 +390,7 @@ impl cosmic::Application for AppModel {
                 return Task::done(cosmic::Action::Surface(action));
             }
 
-            Message::Hover(is_hovered) => {
-                self.is_hovered = is_hovered;
-            }
+            Message::Noop => {}
 
             Message::SetInhibitMode(mode) => {
                 self.inhibit_mode = mode;
