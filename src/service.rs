@@ -24,20 +24,6 @@ impl CaffeineService {
     }
 }
 
-fn idx_to_selection(idx: u32) -> TimerSelection {
-    match idx {
-        0 => TimerSelection::Infinity,
-        1 => TimerSelection::FiveMins,
-        2 => TimerSelection::TenMins,
-        3 => TimerSelection::ThirtyMins,
-        4 => TimerSelection::OneHour,
-        5 => TimerSelection::TwoHours,
-        6 => TimerSelection::ThreeHours,
-        7 => TimerSelection::FourHours,
-        _ => TimerSelection::Manual,
-    }
-}
-
 #[proxy(
     interface = "com.github.oussama_berchi.cosmic_caffeine.Manager",
     default_service = "com.github.oussama_berchi.cosmic_caffeine",
@@ -71,7 +57,7 @@ impl CaffeineService {
         let config = CaffeineConfig::load();
 
         let new_state = if active {
-            let selection = idx_to_selection(selection_idx);
+            let selection = TimerSelection::from_dbus_index(selection_idx);
 
             let manual_hours = if selection == TimerSelection::Manual {
                 config.manual_hours

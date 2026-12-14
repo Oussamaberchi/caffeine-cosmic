@@ -15,13 +15,9 @@ status-active = { $mode } mode active
 
 # Timer options
 timer-infinity = Infinity
-timer-five-mins = 5 Minutes
-timer-ten-mins = 10 Minutes
 timer-thirty-mins = 30 Minutes
 timer-one-hour = 1 Hour
 timer-two-hours = 2 Hours
-timer-three-hours = 3 Hours
-timer-four-hours = 4 Hours
 timer-manual = Custom
 unit-hours = h
 unit-minutes = m

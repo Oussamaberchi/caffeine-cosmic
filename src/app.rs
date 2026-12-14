@@ -5,7 +5,6 @@ use cosmic::surface::action::{app_popup, destroy_popup};
 use cosmic::theme;
 use cosmic::widget;
 use cosmic::widget::MouseArea;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -20,19 +19,14 @@ use crate::state::{CaffeineState, TimerSelection};
 
 const ACTIVE_COLOR: Color = Color::from_rgb(0.698, 0.133, 0.133);
 
-/// Icon shipped in the source tree, used when the applet is not installed (`just run`).
-const DEV_ICON_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/resources/icon.svg");
-
-/// The installed icon is named after the app ID (see `justfile`), so look it up in the
-/// icon theme first; this finds it under both `/usr` and `~/.local` prefixes.
-fn get_icon_path() -> PathBuf {
-    widget::icon::from_name(<AppModel as cosmic::Application>::APP_ID)
-        .path()
-        .unwrap_or_else(|| PathBuf::from(DEV_ICON_PATH))
-}
-
-static ICON_HANDLE: LazyLock<widget::icon::Handle> =
-    LazyLock::new(|| widget::icon::from_path(get_icon_path()).symbolic(true));
+/// Panel icons, embedded in the binary: a steaming cup while caffeine is on, a plain cup while off.
+static ICON_ACTIVE: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
+    widget::icon::from_svg_bytes(include_bytes!("../resources/icon.svg").as_slice()).symbolic(true)
+});
+static ICON_INACTIVE: LazyLock<widget::icon::Handle> = LazyLock::new(|| {
+    widget::icon::from_svg_bytes(include_bytes!("../resources/icon-inactive.svg").as_slice())
+        .symbolic(true)
+});
 
 pub struct AppModel {
     core: cosmic::Core,
@@ -166,7 +160,11 @@ impl cosmic::Application for AppModel {
     fn view(&self) -> Element<'_, Self::Message> {
         let is_active = self.caffeine_state.is_active();
 
-        let icon_handle = ICON_HANDLE.clone();
+        let icon_handle = if is_active {
+            ICON_ACTIVE.clone()
+        } else {
+            ICON_INACTIVE.clone()
+        };
 
         let suggested_size = self.core.applet.suggested_size(true);
         let (major_padding, minor_padding) = self.core.applet.suggested_padding(true);
@@ -298,18 +296,11 @@ impl cosmic::Application for AppModel {
 
                     return Task::perform(
                         async move {
-                            let (idx, mins) = match selection {
-                                TimerSelection::Infinity => (0, 0),
-                                TimerSelection::FiveMins => (1, 0),
-                                TimerSelection::TenMins => (2, 0),
-                                TimerSelection::ThirtyMins => (3, 0),
-                                TimerSelection::OneHour => (4, 0),
-                                TimerSelection::TwoHours => (5, 0),
-                                TimerSelection::ThreeHours => (6, 0),
-                                TimerSelection::FourHours => (7, 0),
-                                TimerSelection::Manual => {
-                                    (8, manual_input.parse::<u32>().unwrap_or(30))
-                                }
+                            let idx = selection.dbus_index();
+                            let mins = if selection == TimerSelection::Manual {
+                                manual_input.parse::<u32>().unwrap_or(30)
+                            } else {
+                                0
                             };
 
                             if let Err(e) = proxy.set_state(active, idx, mins).await {
@@ -568,24 +559,6 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         )
         .push(
             widget::radio(
-                widget::text::body(fl!("timer-five-mins")),
-                TimerSelection::FiveMins,
-                Some(state.selected_timer),
-                Message::SelectTimer,
-            )
-            .width(Length::Fill),
-        )
-        .push(
-            widget::radio(
-                widget::text::body(fl!("timer-ten-mins")),
-                TimerSelection::TenMins,
-                Some(state.selected_timer),
-                Message::SelectTimer,
-            )
-            .width(Length::Fill),
-        )
-        .push(
-            widget::radio(
                 widget::text::body(fl!("timer-thirty-mins")),
                 TimerSelection::ThirtyMins,
                 Some(state.selected_timer),
@@ -606,24 +579,6 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
             widget::radio(
                 widget::text::body(fl!("timer-two-hours")),
                 TimerSelection::TwoHours,
-                Some(state.selected_timer),
-                Message::SelectTimer,
-            )
-            .width(Length::Fill),
-        )
-        .push(
-            widget::radio(
-                widget::text::body(fl!("timer-three-hours")),
-                TimerSelection::ThreeHours,
-                Some(state.selected_timer),
-                Message::SelectTimer,
-            )
-            .width(Length::Fill),
-        )
-        .push(
-            widget::radio(
-                widget::text::body(fl!("timer-four-hours")),
-                TimerSelection::FourHours,
                 Some(state.selected_timer),
                 Message::SelectTimer,
             )
