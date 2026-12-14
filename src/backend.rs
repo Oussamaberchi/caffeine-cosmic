@@ -24,13 +24,16 @@ impl CaffeineBackend {
         }
     }
 
-    /// Caffeine always blocks both: the screen idling (dim/blank/lock) and automatic suspend.
+    /// Caffeine inhibits idle only. COSMIC's portal rejects any request that includes other
+    /// flags ("Inhibiting other than idle not supported"), which would make the whole request
+    /// fail. On COSMIC automatic suspend is an idle action, so blocking idle also keeps the
+    /// machine from suspending on its own.
     fn inhibit_flags() -> BitFlags<InhibitFlags> {
-        make_bitflags!(InhibitFlags::{Idle | Suspend})
+        make_bitflags!(InhibitFlags::{Idle})
     }
 
     pub async fn inhibit(&self, reason: &str) -> Result<(), String> {
-        info!("Attempting to inhibit idle and suspend via XDG portal, reason: {reason}");
+        info!("Attempting to inhibit idle via XDG portal, reason: {reason}");
 
         {
             let state = self.state.lock().await;
