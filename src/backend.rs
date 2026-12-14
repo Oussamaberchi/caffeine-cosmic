@@ -2,11 +2,9 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing::{debug, error, info, warn};
 
-use ashpd::desktop::inhibit::{InhibitFlags, InhibitProxy};
 use ashpd::desktop::Request;
-use ashpd::enumflags2::{make_bitflags, BitFlags};
-
-use crate::config::InhibitMode;
+use ashpd::desktop::inhibit::{InhibitFlags, InhibitProxy};
+use ashpd::enumflags2::{BitFlags, make_bitflags};
 
 #[derive(Clone)]
 pub struct CaffeineBackend {
@@ -26,20 +24,16 @@ impl CaffeineBackend {
         }
     }
 
-    fn get_inhibit_flags(mode: InhibitMode) -> BitFlags<InhibitFlags> {
-        match mode {
-            InhibitMode::Idle => make_bitflags!(InhibitFlags::{Idle}),
-            InhibitMode::Suspend => make_bitflags!(InhibitFlags::{Suspend}),
-            InhibitMode::Both => make_bitflags!(InhibitFlags::{Idle | Suspend}),
-        }
+    /// Caffeine inhibits idle only. COSMIC's portal rejects any request that includes other
+    /// flags ("Inhibiting other than idle not supported"), which would make the whole request
+    /// fail. On COSMIC automatic suspend is an idle action, so blocking idle also keeps the
+    /// machine from suspending on its own.
+    fn inhibit_flags() -> BitFlags<InhibitFlags> {
+        make_bitflags!(InhibitFlags::{Idle})
     }
 
-    pub async fn inhibit(&self, reason: &str, mode: InhibitMode) -> Result<(), String> {
-        info!(
-            "Attempting to inhibit via XDG portal, reason: {}, mode: {:?}",
-            reason,
-            mode
-        );
+    pub async fn inhibit(&self, reason: &str) -> Result<(), String> {
+        info!("Attempting to inhibit idle via XDG portal, reason: {reason}");
 
         {
             let state = self.state.lock().await;
@@ -57,16 +51,13 @@ impl CaffeineBackend {
 
         debug!("InhibitProxy created successfully");
 
-        let flags = Self::get_inhibit_flags(mode);
-        let request = proxy
-            .inhibit(None, flags, reason)
-            .await
-            .map_err(|e| {
-                let msg = format!("Failed to call inhibit: {}", e);
-                error!("{}", msg);
-                debug!("D-Bus error details: {:?}", e);
-                msg
-            })?;
+        let flags = Self::inhibit_flags();
+        let request = proxy.inhibit(None, flags, reason).await.map_err(|e| {
+            let msg = format!("Failed to call inhibit: {}", e);
+            error!("{}", msg);
+            debug!("D-Bus error details: {:?}", e);
+            msg
+        })?;
 
         debug!("Inhibit request successful, handle obtained");
         info!("Screen inhibition activated successfully");

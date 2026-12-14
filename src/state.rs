@@ -6,42 +6,56 @@ use zbus::zvariant::Type;
 pub enum TimerSelection {
     #[default]
     Infinity,
-    FiveMins,
-    TenMins,
     ThirtyMins,
     OneHour,
     TwoHours,
-    ThreeHours,
-    FourHours,
     Manual,
 }
 
 impl TimerSelection {
+    /// Index sent over D-Bus. The numbers are kept from when there were more presets
+    /// (5/10 min, 3/4 h), so an older running service still understands them.
+    pub fn dbus_index(self) -> u32 {
+        match self {
+            TimerSelection::Infinity => 0,
+            TimerSelection::ThirtyMins => 3,
+            TimerSelection::OneHour => 4,
+            TimerSelection::TwoHours => 5,
+            TimerSelection::Manual => 8,
+        }
+    }
+
+    pub fn from_dbus_index(idx: u32) -> Self {
+        match idx {
+            0 => TimerSelection::Infinity,
+            3 => TimerSelection::ThirtyMins,
+            4 => TimerSelection::OneHour,
+            5 => TimerSelection::TwoHours,
+            _ => TimerSelection::Manual,
+        }
+    }
+
     pub fn label(&self) -> &'static str {
         match self {
             TimerSelection::Infinity => "Infinity",
-            TimerSelection::FiveMins => "5 Minutes",
-            TimerSelection::TenMins => "10 Minutes",
             TimerSelection::ThirtyMins => "30 Minutes",
             TimerSelection::OneHour => "1 Hour",
             TimerSelection::TwoHours => "2 Hours",
-            TimerSelection::ThreeHours => "3 Hours",
-            TimerSelection::FourHours => "4 Hours",
             TimerSelection::Manual => "Manual",
         }
     }
 
-    pub fn duration_secs(&self, manual_mins: Option<u64>, manual_hours: Option<u64>) -> Option<u64> {
+    pub fn duration_secs(
+        &self,
+        manual_mins: Option<u64>,
+        manual_hours: Option<u64>,
+    ) -> Option<u64> {
         let total_mins = manual_mins.unwrap_or(0) + (manual_hours.unwrap_or(0) * 60);
         match self {
             TimerSelection::Infinity => None,
-            TimerSelection::FiveMins => Some(300),
-            TimerSelection::TenMins => Some(600),
             TimerSelection::ThirtyMins => Some(1800),
             TimerSelection::OneHour => Some(3600),
             TimerSelection::TwoHours => Some(7200),
-            TimerSelection::ThreeHours => Some(10800),
-            TimerSelection::FourHours => Some(14400),
             TimerSelection::Manual => {
                 if total_mins > 0 {
                     Some(total_mins * 60)
@@ -90,17 +104,26 @@ impl CaffeineState {
             .duration_since(UNIX_EPOCH)
             .unwrap_or(std::time::Duration::from_secs(0))
             .as_secs();
-        if ts > now {
-            Some(ts - now)
-        } else {
-            Some(0)
-        }
+        if ts > now { Some(ts - now) } else { Some(0) }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timer_selection_dbus_index_round_trips() {
+        for sel in [
+            TimerSelection::Infinity,
+            TimerSelection::ThirtyMins,
+            TimerSelection::OneHour,
+            TimerSelection::TwoHours,
+            TimerSelection::Manual,
+        ] {
+            assert_eq!(TimerSelection::from_dbus_index(sel.dbus_index()), sel);
+        }
+    }
 
     #[test]
     fn timer_selection_label_returns_correct_labels() {
@@ -113,12 +136,30 @@ mod tests {
     #[test]
     fn timer_selection_duration_secs() {
         assert_eq!(TimerSelection::Infinity.duration_secs(None, None), None);
-        assert_eq!(TimerSelection::FiveMins.duration_secs(None, None), Some(300));
-        assert_eq!(TimerSelection::OneHour.duration_secs(None, None), Some(3600));
-        assert_eq!(TimerSelection::TwoHours.duration_secs(None, None), Some(7200));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(30), None), Some(1800));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(60), None), Some(3600));
-        assert_eq!(TimerSelection::Manual.duration_secs(Some(30), Some(1)), Some(5400));
+        assert_eq!(
+            TimerSelection::ThirtyMins.duration_secs(None, None),
+            Some(1800)
+        );
+        assert_eq!(
+            TimerSelection::OneHour.duration_secs(None, None),
+            Some(3600)
+        );
+        assert_eq!(
+            TimerSelection::TwoHours.duration_secs(None, None),
+            Some(7200)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(30), None),
+            Some(1800)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(60), None),
+            Some(3600)
+        );
+        assert_eq!(
+            TimerSelection::Manual.duration_secs(Some(30), Some(1)),
+            Some(5400)
+        );
     }
 
     #[test]

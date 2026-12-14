@@ -21,7 +21,9 @@ fn main() -> cosmic::iced::Result {
         eprintln!("It may not function correctly in other environments.");
     }
 
-    i18n::init();
+    // Get the system's preferred languages and apply them to the `fl!()` translations.
+    let requested_languages = i18n_embed::DesktopLanguageRequester::requested_languages();
+    i18n::init(&requested_languages);
 
     cosmic::applet::run::<app::AppModel>(())
 }

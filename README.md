@@ -1,7 +1,7 @@
 # Caffeine for COSMIC | Screen Sleep Preventer Applet
 
 <p align="center">
-  <img src="assets/screenshots/banner.png" width="100%">
+  <img src="resources/screenshots/banner.png" width="100%">
 </p>
 
 **[Caffeine](https://github.com/Oussamaberchi/caffeine-cosmic)** is a native Rust applet for the **COSMIC Desktop Environment** (found in **Pop!_OS**) that prevents your computer from going to sleep, turning off the display, or suspending. Perfect for presentations, watching videos, long downloads, or any time you need your screen to stay awake.
@@ -11,7 +11,8 @@
 ```bash
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
-just install
+just
+sudo just install
 ```
 
 ## Quick Start
@@ -45,13 +46,9 @@ The applet sits in your panel and shows a coffee cup icon. Click it to toggle ca
 - **Simple Toggle**: One click to keep your screen awake
 - **Timer Options**: Choose from preset durations or set your own
   - Infinity (stays on until you turn it off)
-  - 5 Minutes, 10 Minutes, 30 Minutes
-  - 1 Hour, 2 Hours, 3 Hours, 4 Hours
+  - 30 Minutes, 1 Hour, 2 Hours
   - Custom (set your own hours and minutes)
-- **Multiple Inhibit Modes**:
-  - Idle only (prevent screen sleep)
-  - Suspend only (prevent system suspend)
-  - Both (prevent both idle and suspend)
+- **Keeps everything awake**: Blocks screen dimming, blanking and locking, and automatic suspend
 - **Visual Timer**: Progress bar shows remaining time
 - **Warning Notifications**: Optional warning before timer expires
 - **Config Persistence**: Saves your preferences automatically
@@ -91,8 +88,9 @@ This installs Caffeine for all users on your system.
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
 
-# Build and install (will ask for sudo password)
-just install
+# Build, then install to /usr
+just
+sudo just install
 ```
 
 ### Option 2: User-Only Installation
@@ -104,8 +102,9 @@ This installs Caffeine just for your user account.
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
 
-# Build and install to ~/.local
-just install-local
+# Build, then install to ~/.local
+just
+just prefix=~/.local install
 ```
 
 **Note**: Make sure `~/.local/bin` is in your PATH. Add this to your `~/.bashrc` if needed:
@@ -119,6 +118,7 @@ export PATH="$HOME/.local/bin:$PATH"
 # Clone and build the package
 git clone https://github.com/Oussamaberchi/caffeine-cosmic.git
 cd caffeine-cosmic
+cargo install cargo-deb   # once
 just package
 
 # Install the generated .deb file
@@ -140,13 +140,13 @@ sudo dpkg -i target/debian/cosmic-caffeine_*.deb
 ### System-Wide Uninstall
 ```bash
 cd caffeine-cosmic
-just uninstall
+sudo just uninstall
 ```
 
 ### User-Only Uninstall
 ```bash
 cd caffeine-cosmic
-just uninstall-local
+just prefix=~/.local uninstall
 ```
 
 ### If Installed via .deb
@@ -162,24 +162,18 @@ sudo apt remove cosmic-caffeine
 2. A popup menu appears with timer options
 3. **Select your preferred duration**:
    - **Infinity**: Stays active until you manually turn it off
-   - **5/10/30 Minutes**: Quick timers for brief sessions
-   - **1/2/3/4 Hours**: Longer durations
+   - **30 Minutes**, **1 Hour**, **2 Hours**: Common durations
    - **Custom**: Enter your own hours and minutes
-4. **Choose Inhibit Mode** (optional):
-   - **Idle**: Prevent screen sleep only
-   - **Suspend**: Prevent system suspend only
-   - **Both**: Prevent both idle and suspend
-5. **Click "Enable"** to activate
-6. The icon turns **red** to show caffeine is active
-7. Watch the progress bar and remaining time in the popup
-8. **Click "Disable"** or wait for the timer to turn it off
+4. **Click "Enable"** to activate. Screen idle (dim, blank, lock) and automatic suspend are both blocked
+5. The icon turns **red** with steam, and shows the time left
+6. **Click the icon** again to turn it off, or wait for the timer to run out
 
-### Icon Colors
+### Panel Icon
 
-| Color | Meaning |
+| Icon | Meaning |
 |-------|---------|
-| White | Caffeine is OFF (normal power settings) |
-| Red | Caffeine is ON (screen will stay awake) |
+| Plain cup | Caffeine is OFF (normal power settings) |
+| Red cup with steam, time left beside it | Caffeine is ON (screen will stay awake) |
 
 ## Available Commands
 
@@ -187,18 +181,18 @@ Run `just --list` to see all available commands:
 
 | Command | Description |
 |---------|-------------|
-| `just build` | Build the project in release mode |
-| `just install` | Install system-wide (requires sudo) |
-| `just install-local` | Install for current user only |
-| `just uninstall` | Remove system-wide installation |
-| `just uninstall-local` | Remove user installation |
-| `just package` | Create a .deb package |
-| `just run` | Run the applet for testing |
-| `just run-debug` | Run with debug logging |
-| `just clean` | Remove build artifacts |
+| `just` | Build in release mode (same as `just build-release`) |
+| `just build-debug` | Build in debug mode |
+| `sudo just install` | Install system-wide to `/usr` |
+| `just prefix=~/.local install` | Install for the current user only |
+| `sudo just uninstall` | Remove system-wide installation (use the same `prefix` as for install) |
+| `just package` | Create a .deb package (needs `cargo-deb`) |
+| `just run` | Run the applet for testing, with info logging |
+| `just check` | Run clippy (warnings are errors) |
 | `just test` | Run tests |
 | `just fmt` | Format code |
-| `just lint` | Run clippy linter |
+| `just vendor` | Vendor dependencies into `vendor.tar` for offline builds |
+| `just clean` | Remove build artifacts |
 
 ## Troubleshooting
 
@@ -223,7 +217,7 @@ Run `just --list` to see all available commands:
 
 Run with debug logging to see detailed information:
 ```bash
-just run-debug
+RUST_LOG=debug just run
 ```
 
 ## How It Works
