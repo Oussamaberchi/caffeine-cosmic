@@ -166,8 +166,7 @@ sudo apt remove cosmic-caffeine
 2. A popup menu appears with timer options
 3. **Select your preferred duration**:
    - **Infinity**: Stays active until you manually turn it off
-   - **5/10/30 Minutes**: Quick timers for brief sessions
-   - **1/2/3/4 Hours**: Longer durations
+   - **30 Minutes**, **1 Hour**, **2 Hours**: Common durations
    - **Custom**: Enter your own hours and minutes
 4. **Choose Inhibit Mode** (optional):
    - **Idle**: Prevent screen sleep only
@@ -178,12 +177,12 @@ sudo apt remove cosmic-caffeine
 7. Watch the progress bar and remaining time in the popup
 8. **Click "Disable"** or wait for the timer to turn it off
 
-### Icon Colors
+### Panel Icon
 
-| Color | Meaning |
+| Icon | Meaning |
 |-------|---------|
-| White | Caffeine is OFF (normal power settings) |
-| Red | Caffeine is ON (screen will stay awake) |
+| Plain cup | Caffeine is OFF (normal power settings) |
+| Red cup with steam, time left beside it | Caffeine is ON (screen will stay awake) |
 
 ## Available Commands
 
