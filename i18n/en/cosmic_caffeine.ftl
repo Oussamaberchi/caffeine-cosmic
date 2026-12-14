@@ -23,9 +23,11 @@ timer-two-hours = 2 Hours
 timer-three-hours = 3 Hours
 timer-four-hours = 4 Hours
 timer-manual = Custom
+unit-hours = h
+unit-minutes = m
 
 # Inhibit mode
-inhibit-mode = Inhibit Mode:
+inhibit-mode = Inhibit mode
 inhibit-idle = Idle
 inhibit-suspend = Suspend
 inhibit-both = Both

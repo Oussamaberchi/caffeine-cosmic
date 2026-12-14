@@ -1,5 +1,5 @@
 use cosmic::iced::futures::{StreamExt, stream};
-use cosmic::iced::{Color, Length, Rectangle, Subscription, widget::stack, window::Id};
+use cosmic::iced::{Color, Length, Limits, Rectangle, Subscription, window::Id};
 use cosmic::prelude::*;
 use cosmic::surface::action::{app_popup, destroy_popup};
 use cosmic::theme;
@@ -189,31 +189,39 @@ impl cosmic::Application for AppModel {
         }
 
         let have_popup = self.popup;
-        let tooltip_text = self.get_tooltip_text();
         let current_state = is_active;
-        let theme = cosmic::theme::active();
+        let horizontal = self.core.applet.is_horizontal();
+
+        // Off: just the icon. On: the icon plus the remaining time next to it (below it on a
+        // vertical panel), since clicking while active turns caffeine off without a popup.
+        let content: Element<'_, Message> = match self.panel_countdown() {
+            Some(countdown) => {
+                let label = widget::text::caption(countdown);
+                if horizontal {
+                    widget::Row::new()
+                        .push(icon_widget)
+                        .push(label)
+                        .spacing(4)
+                        .align_y(cosmic::iced::Alignment::Center)
+                        .into()
+                } else {
+                    widget::Column::new()
+                        .push(icon_widget)
+                        .push(label)
+                        .spacing(2)
+                        .align_x(cosmic::iced::Alignment::Center)
+                        .into()
+                }
+            }
+            None => icon_widget.into(),
+        };
 
         let button = widget::button::custom(
-            widget::container(stack![
-                icon_widget,
-                widget::text::caption(tooltip_text)
-                    .class(cosmic::theme::Text::Color(
-                        theme.cosmic().palette.neutral_9.into()
-                    ))
-                    .size(10)
-                    .center(),
-            ])
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .align_x(cosmic::iced::alignment::Horizontal::Center)
-            .align_y(cosmic::iced::alignment::Vertical::Center),
+            widget::container(content)
+                .center_x(Length::Shrink)
+                .center_y(Length::Shrink),
         )
-        .width(Length::Fixed(
-            (suggested_size.0 + 2 * horizontal_padding) as f32,
-        ))
-        .height(Length::Fixed(
-            (suggested_size.1 + 2 * vertical_padding) as f32,
-        ))
+        .padding([vertical_padding, horizontal_padding])
         .class(cosmic::theme::Button::AppletIcon)
         .on_press_with_rectangle(move |offset, bounds| {
             if let Some(id) = have_popup {
@@ -362,6 +370,12 @@ impl cosmic::Application for AppModel {
                                 .applet
                                 .get_popup_settings(main_id, new_id, None, None, None);
 
+                            settings.positioner.size_limits = Limits::NONE
+                                .min_width(320.0)
+                                .max_width(400.0)
+                                .min_height(200.0)
+                                .max_height(1080.0);
+
                             settings.positioner.anchor_rect = Rectangle {
                                 x: anchor_rect.x as i32,
                                 y: anchor_rect.y as i32,
@@ -460,24 +474,20 @@ impl std::hash::Hash for SignalSubscription {
 }
 
 impl AppModel {
-    fn get_tooltip_text(&self) -> String {
-        if self.caffeine_state.is_active() {
-            if let Some(secs) = self.caffeine_state.remaining_secs() {
-                let hours = secs / 3600;
-                let mins = (secs % 3600) / 60;
-                if hours > 0 {
-                    format!("{}h {}m", hours, mins)
-                } else if mins > 0 {
-                    format!("{}m", mins)
-                } else {
-                    format!("{}s", secs)
-                }
-            } else {
-                "Active".to_string()
-            }
-        } else {
-            "Inactive".to_string()
+    /// Remaining time shown next to the panel icon; `None` when off or when running indefinitely.
+    fn panel_countdown(&self) -> Option<String> {
+        if !self.caffeine_state.is_active() {
+            return None;
         }
+        let secs = self.caffeine_state.remaining_secs()?;
+        let (hours, mins) = (secs / 3600, (secs % 3600) / 60);
+        Some(if hours > 0 {
+            format!("{hours}h {mins}m")
+        } else if mins > 0 {
+            format!("{mins}m")
+        } else {
+            format!("{secs}s")
+        })
     }
 
     fn save_config(&self) {
@@ -628,23 +638,25 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         Message::SelectTimer,
     );
 
-    let manual_input = widget::text_input("Mins", &state.manual_input)
+    let manual_input = widget::text_input("0", &state.manual_input)
         .on_input(Message::ManualInputChanged)
-        .width(Length::Fixed(60.0));
+        .width(Length::Fixed(56.0));
 
-    let manual_hours = widget::text_input("Hours", &state.manual_hours_input)
+    let manual_hours = widget::text_input("0", &state.manual_hours_input)
         .on_input(Message::ManualHoursChanged)
-        .width(Length::Fixed(60.0));
+        .width(Length::Fixed(56.0));
 
     let manual_row = widget::Row::new()
         .push(manual_radio)
+        .push(widget::space().width(Length::Fill))
         .push(manual_hours)
+        .push(widget::text::body(fl!("unit-hours")))
         .push(manual_input)
+        .push(widget::text::body(fl!("unit-minutes")))
         .spacing(spacing.space_xs)
         .align_y(cosmic::iced::Alignment::Center);
 
-    let inhibit_options = widget::Row::new()
-        .push(widget::text::body(fl!("inhibit-mode")))
+    let inhibit_buttons = widget::Row::new()
         .push(
             widget::button::text(fl!("inhibit-idle"))
                 .on_press(Message::SetInhibitMode(InhibitMode::Idle))
@@ -674,6 +686,11 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         )
         .spacing(spacing.space_xs);
 
+    let inhibit_options = widget::Column::new()
+        .push(widget::text::body(fl!("inhibit-mode")))
+        .push(inhibit_buttons)
+        .spacing(spacing.space_xxs);
+
     let action_button = if is_active {
         widget::button::destructive(fl!("stop-caffeine"))
             .on_press(Message::ToggleCaffeine)
@@ -695,7 +712,8 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         .push(widget::divider::horizontal::light())
         .push(action_button)
         .spacing(spacing.space_s)
-        .padding([spacing.space_s, spacing.space_m]);
+        .padding([spacing.space_s, spacing.space_m])
+        .width(Length::Fill);
 
     let content = if let Some(pbar) = progress_bar {
         content
