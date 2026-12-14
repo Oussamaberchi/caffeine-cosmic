@@ -46,13 +46,9 @@ The applet sits in your panel and shows a coffee cup icon. Click it to toggle ca
 - **Simple Toggle**: One click to keep your screen awake
 - **Timer Options**: Choose from preset durations or set your own
   - Infinity (stays on until you turn it off)
-  - 5 Minutes, 10 Minutes, 30 Minutes
-  - 1 Hour, 2 Hours, 3 Hours, 4 Hours
+  - 30 Minutes, 1 Hour, 2 Hours
   - Custom (set your own hours and minutes)
-- **Multiple Inhibit Modes**:
-  - Idle only (prevent screen sleep)
-  - Suspend only (prevent system suspend)
-  - Both (prevent both idle and suspend)
+- **Keeps everything awake**: Blocks screen dimming, blanking and locking, and automatic suspend
 - **Visual Timer**: Progress bar shows remaining time
 - **Warning Notifications**: Optional warning before timer expires
 - **Config Persistence**: Saves your preferences automatically
@@ -168,14 +164,9 @@ sudo apt remove cosmic-caffeine
    - **Infinity**: Stays active until you manually turn it off
    - **30 Minutes**, **1 Hour**, **2 Hours**: Common durations
    - **Custom**: Enter your own hours and minutes
-4. **Choose Inhibit Mode** (optional):
-   - **Idle**: Prevent screen sleep only
-   - **Suspend**: Prevent system suspend only
-   - **Both**: Prevent both idle and suspend
-5. **Click "Enable"** to activate
-6. The icon turns **red** to show caffeine is active
-7. Watch the progress bar and remaining time in the popup
-8. **Click "Disable"** or wait for the timer to turn it off
+4. **Click "Enable"** to activate. Screen idle (dim, blank, lock) and automatic suspend are both blocked
+5. The icon turns **red** with steam, and shows the time left
+6. **Click the icon** again to turn it off, or wait for the timer to run out
 
 ### Panel Icon
 

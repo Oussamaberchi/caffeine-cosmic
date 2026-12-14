@@ -6,8 +6,6 @@ use ashpd::desktop::Request;
 use ashpd::desktop::inhibit::{InhibitFlags, InhibitProxy};
 use ashpd::enumflags2::{BitFlags, make_bitflags};
 
-use crate::config::InhibitMode;
-
 #[derive(Clone)]
 pub struct CaffeineBackend {
     state: Arc<Mutex<BackendState>>,
@@ -26,19 +24,13 @@ impl CaffeineBackend {
         }
     }
 
-    fn get_inhibit_flags(mode: InhibitMode) -> BitFlags<InhibitFlags> {
-        match mode {
-            InhibitMode::Idle => make_bitflags!(InhibitFlags::{Idle}),
-            InhibitMode::Suspend => make_bitflags!(InhibitFlags::{Suspend}),
-            InhibitMode::Both => make_bitflags!(InhibitFlags::{Idle | Suspend}),
-        }
+    /// Caffeine always blocks both: the screen idling (dim/blank/lock) and automatic suspend.
+    fn inhibit_flags() -> BitFlags<InhibitFlags> {
+        make_bitflags!(InhibitFlags::{Idle | Suspend})
     }
 
-    pub async fn inhibit(&self, reason: &str, mode: InhibitMode) -> Result<(), String> {
-        info!(
-            "Attempting to inhibit via XDG portal, reason: {}, mode: {:?}",
-            reason, mode
-        );
+    pub async fn inhibit(&self, reason: &str) -> Result<(), String> {
+        info!("Attempting to inhibit idle and suspend via XDG portal, reason: {reason}");
 
         {
             let state = self.state.lock().await;
@@ -56,7 +48,7 @@ impl CaffeineBackend {
 
         debug!("InhibitProxy created successfully");
 
-        let flags = Self::get_inhibit_flags(mode);
+        let flags = Self::inhibit_flags();
         let request = proxy.inhibit(None, flags, reason).await.map_err(|e| {
             let msg = format!("Failed to call inhibit: {}", e);
             error!("{}", msg);

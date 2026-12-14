@@ -22,11 +22,6 @@ timer-manual = Custom
 unit-hours = h
 unit-minutes = m
 
-# Inhibit mode
-inhibit-mode = Inhibit mode
-inhibit-idle = Idle
-inhibit-suspend = Suspend
-inhibit-both = Both
 
 # Buttons
 start-caffeine = Enable

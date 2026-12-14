@@ -10,7 +10,7 @@ use std::time::Duration;
 use tracing::{error, info, warn};
 
 use crate::backend::CaffeineBackend;
-use crate::config::{CaffeineConfig, InhibitMode};
+use crate::config::CaffeineConfig;
 use crate::fl;
 use crate::notify;
 use crate::service::{CaffeineManagerProxy, CaffeineService, DBUS_NAME, DBUS_PATH};
@@ -36,7 +36,6 @@ pub struct AppModel {
     popup: Option<Id>,
     proxy: Option<CaffeineManagerProxy<'static>>,
     active_icon_style: cosmic::theme::Svg,
-    inhibit_mode: InhibitMode,
     warning_issued: bool,
 }
 
@@ -55,7 +54,6 @@ pub enum Message {
     Noop,
     DBusReady(Option<CaffeineManagerProxy<'static>>),
     StateChanged(CaffeineState),
-    SetInhibitMode(InhibitMode),
 }
 
 impl cosmic::Application for AppModel {
@@ -98,7 +96,6 @@ impl cosmic::Application for AppModel {
             popup: None,
             proxy: None,
             active_icon_style: active_style,
-            inhibit_mode: config.inhibit_mode,
             warning_issued: false,
         };
 
@@ -391,11 +388,6 @@ impl cosmic::Application for AppModel {
             }
 
             Message::Noop => {}
-
-            Message::SetInhibitMode(mode) => {
-                self.inhibit_mode = mode;
-                self.save_config();
-            }
         }
         Task::none()
     }
@@ -486,7 +478,6 @@ impl AppModel {
         config.last_timer = self.selected_timer;
         config.manual_mins = self.manual_input.parse().unwrap_or(30);
         config.manual_hours = self.manual_hours_input.parse().unwrap_or(0);
-        config.inhibit_mode = self.inhibit_mode;
         let _ = config.save();
     }
 
@@ -611,41 +602,6 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         .spacing(spacing.space_xs)
         .align_y(cosmic::iced::Alignment::Center);
 
-    let inhibit_buttons = widget::Row::new()
-        .push(
-            widget::button::text(fl!("inhibit-idle"))
-                .on_press(Message::SetInhibitMode(InhibitMode::Idle))
-                .class(if state.inhibit_mode == InhibitMode::Idle {
-                    cosmic::theme::Button::Suggested
-                } else {
-                    cosmic::theme::Button::Text
-                }),
-        )
-        .push(
-            widget::button::text(fl!("inhibit-suspend"))
-                .on_press(Message::SetInhibitMode(InhibitMode::Suspend))
-                .class(if state.inhibit_mode == InhibitMode::Suspend {
-                    cosmic::theme::Button::Suggested
-                } else {
-                    cosmic::theme::Button::Text
-                }),
-        )
-        .push(
-            widget::button::text(fl!("inhibit-both"))
-                .on_press(Message::SetInhibitMode(InhibitMode::Both))
-                .class(if state.inhibit_mode == InhibitMode::Both {
-                    cosmic::theme::Button::Suggested
-                } else {
-                    cosmic::theme::Button::Text
-                }),
-        )
-        .spacing(spacing.space_xs);
-
-    let inhibit_options = widget::Column::new()
-        .push(widget::text::body(fl!("inhibit-mode")))
-        .push(inhibit_buttons)
-        .spacing(spacing.space_xxs);
-
     let action_button = if is_active {
         widget::button::destructive(fl!("stop-caffeine"))
             .on_press(Message::ToggleCaffeine)
@@ -662,8 +618,6 @@ fn build_popup_content(state: &AppModel) -> Element<'_, Message> {
         .push(widget::divider::horizontal::light())
         .push(options)
         .push(manual_row)
-        .push(widget::divider::horizontal::light())
-        .push(inhibit_options)
         .push(widget::divider::horizontal::light())
         .push(action_button)
         .spacing(spacing.space_s)

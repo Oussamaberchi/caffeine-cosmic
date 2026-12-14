@@ -77,8 +77,7 @@ impl CaffeineService {
 
             let reason = format!("Caffeine enabled: {}", selection.label());
 
-            let inhibit_mode = config.inhibit_mode;
-            if let Err(e) = self.backend.inhibit(&reason, inhibit_mode).await {
+            if let Err(e) = self.backend.inhibit(&reason).await {
                 error!("Failed to inhibit via D-Bus: {}", e);
                 notify::notify_error(&e);
                 return Ok(());

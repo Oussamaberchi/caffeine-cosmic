@@ -14,21 +14,12 @@ fn timer_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<TimerSelec
     .unwrap_or_default())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum InhibitMode {
-    #[default]
-    Idle,
-    Suspend,
-    Both,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CaffeineConfig {
     #[serde(deserialize_with = "timer_or_default")]
     pub last_timer: TimerSelection,
     pub manual_mins: u32,
     pub manual_hours: u32,
-    pub inhibit_mode: InhibitMode,
     pub auto_start: bool,
     pub warning_mins: u32,
     pub show_notifications: bool,
@@ -40,7 +31,6 @@ impl Default for CaffeineConfig {
             last_timer: TimerSelection::default(),
             manual_mins: 30,
             manual_hours: 0,
-            inhibit_mode: InhibitMode::default(),
             auto_start: false,
             warning_mins: 5,
             show_notifications: true,
@@ -93,7 +83,6 @@ show_notifications = true
 "#;
         let config: CaffeineConfig = toml::from_str(old).expect("old config should still load");
         assert_eq!(config.last_timer, TimerSelection::Infinity);
-        assert_eq!(config.inhibit_mode, InhibitMode::Both);
         assert_eq!(config.manual_mins, 45);
     }
 
